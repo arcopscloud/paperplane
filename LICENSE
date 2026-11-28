@@ -1,0 +1,26 @@
+Elastic License 2.0 (ELv2)
+
+Copyright (c) 2026 Paperplane (https://usepaperplane.tech)
+
+Acceptance
+In order to receive the license described below, you must agree to the terms of this license. Your use, reproduction, modification, or distribution of the software constitutes your acceptance of this license.
+
+1. Grant of License
+Subject to the terms and limitations of this license, Licensor grants you a non-exclusive, royalty-free, worldwide, non-transferable, non-sublicensable license to use, reproduce, prepare derivative works of, and distribute the software.
+
+2. Limitations (No Reselling / No Managed Service)
+You may NOT:
+(a) Provide the software (or any derivative work) to third parties as a hosted, managed, or SaaS OTP/messaging service, or resell, sublicense, rent, lease, or distribute the software for commercial resale.
+(b) Circumvent, remove, or obscure any licensing, attribution, or copyright notices in the software.
+
+3. Permitted Use
+You MAY self-host, modify, and run the software inside your own AWS account for your own personal or commercial applications (e.g., sending OTPs to your own app's users), provided you do not resell the software or offer it as a competing hosted API/service to third parties.
+
+4. Trademarks
+This license does not grant you any rights to use the Paperplane name, logos, or trademarks, except as required for reasonable and customary attribution.
+
+5. Disclaimer of Warranty & Limitation of Liability
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+For commercial reselling or white-label licensing, contact: parthtiw710@usepaperplane.tech
+

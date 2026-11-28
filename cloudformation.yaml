@@ -1,0 +1,284 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Paperlane Deploy Managed on AWS — Multi-Channel Message Delivery & Stateless OTP Engine (Zero-Key Serverless Architecture)'
+
+# ==============================================================================
+# 1. PARAMETERS (Interactive UI Form in Customer's AWS Console)
+# ==============================================================================
+Parameters:
+  LicenseKey:
+    Type: String
+    Description: 'Your Paperlane License Key generated during AWS Marketplace registration.'
+    Default: 'lic_aws_customer'
+
+  HMACSecretKey:
+    Type: String
+    NoEcho: true
+    Description: 'Secret key used to cryptographically sign stateless OTP tokens (HMAC-SHA256).'
+    Default: 'paperlane-production-hmac-secret-change-me'
+
+  PaperplaneSecretKey:
+    Type: String
+    NoEcho: true
+    Description: 'Master API Secret Key required to invoke Paperplane endpoints (Bearer token / X-Paperplane-Secret).'
+    Default: 'pp_sec_change_me_in_production'
+
+  MetaWhatsAppToken:
+    Type: String
+    NoEcho: true
+    Description: 'Optional: Meta WhatsApp Graph API Access Token (from developers.facebook.com).'
+    Default: ''
+
+  MetaPhoneNumberId:
+    Type: String
+    Description: 'Optional: Meta WhatsApp Business Phone Number ID.'
+    Default: ''
+
+  DefaultSenderEmail:
+    Type: String
+    Description: 'Default "From" email address for sending OTPs (must be a verified identity/domain in AWS SES).'
+    Default: 'noreply@arcopscloud.in'
+
+  SMSDisabled:
+    Type: String
+    Description: 'Disable carrier SMS and redirect all mobile OTP requests directly to WhatsApp (bypasses DLT & carrier SMS markups).'
+    Default: 'true'
+    AllowedValues:
+      - 'true'
+      - 'false'
+
+  ReleaseBucket:
+    Type: String
+    Description: 'Public S3 bucket hosting pre-compiled Paperlane Go binaries.'
+    Default: 'paperplane-public-releases'
+
+  ReleaseVersion:
+    Type: String
+    Description: 'Version tag of the pre-compiled Paperlane release.'
+    Default: 'v1.0.0'
+
+# ==============================================================================
+# 2. RESOURCES
+# ==============================================================================
+Resources:
+
+  # ----------------------------------------------------------------------------
+  # A. IAM Execution Role (Zero Access Keys / Least-Privilege)
+  # ----------------------------------------------------------------------------
+  PaperlaneExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: 'paperplane'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: [lambda.amazonaws.com]
+            Action: ['sts:AssumeRole']
+      Policies:
+        - PolicyName: PaperplaneCorePermissions
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: PaperplaneDynamoDBAccess
+                Effect: Allow
+                Action:
+                  - 'dynamodb:GetItem'
+                  - 'dynamodb:PutItem'
+                  - 'dynamodb:UpdateItem'
+                  - 'dynamodb:DeleteItem'
+                  - 'dynamodb:Query'
+                  - 'dynamodb:BatchWriteItem'
+                  - 'dynamodb:DescribeTable'
+                Resource:
+                  - 'arn:aws:dynamodb:*:*:table/paperplane_otps'
+                  - 'arn:aws:dynamodb:*:*:table/paperplane_logs'
+                  - 'arn:aws:dynamodb:*:*:table/paperplane_usage'
+              - Sid: PaperplaneSQSAccess
+                Effect: Allow
+                Action:
+                  - 'sqs:SendMessage'
+                  - 'sqs:ReceiveMessage'
+                  - 'sqs:DeleteMessage'
+                  - 'sqs:GetQueueAttributes'
+                  - 'sqs:GetQueueUrl'
+                  - 'sqs:ChangeMessageVisibility'
+                Resource: 'arn:aws:sqs:*:*:paperplane*'
+              - Sid: SESEmailSending
+                Effect: Allow
+                Action:
+                  - 'ses:SendEmail'
+                  - 'ses:SendRawEmail'
+                  - 'ses:CreateEmailIdentity'
+                  - 'ses:GetEmailIdentity'
+                Resource: '*'
+              - Sid: LambdaCloudWatchLogs
+                Effect: Allow
+                Action:
+                  - 'logs:CreateLogGroup'
+                  - 'logs:CreateLogStream'
+                  - 'logs:PutLogEvents'
+                Resource: 'arn:aws:logs:*:*:*'
+
+  # ----------------------------------------------------------------------------
+  # B. SQS Delivery & Dead-Letter Queues
+  # ----------------------------------------------------------------------------
+  DeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: 'paperlane-dlq'
+      MessageRetentionPeriod: 1209600 # 14 days
+
+  DeliveryQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: 'paperlane-delivery-queue'
+      VisibilityTimeout: 35
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn
+        maxReceiveCount: 2
+
+  # ----------------------------------------------------------------------------
+  # C. DynamoDB Tables (Provisioned Mode = 100% Free Forever)
+  # ----------------------------------------------------------------------------
+  LogsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: 'paperplane_logs'
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 15
+        WriteCapacityUnits: 15
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  OtpsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: 'paperplane_otps'
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      AttributeDefinitions:
+        - AttributeName: identifier
+          AttributeType: S
+      KeySchema:
+        - AttributeName: identifier
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  # ----------------------------------------------------------------------------
+  # D. Lambda Functions (Go provided.al2023)
+  # ----------------------------------------------------------------------------
+  IngestFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: 'paperplane-ingest'
+      Runtime: 'provided.al2023'
+      Handler: 'bootstrap'
+      Role: !GetAtt PaperlaneExecutionRole.Arn
+      Timeout: 10
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref ReleaseBucket
+        S3Key: !Sub '${ReleaseVersion}/ingest.zip'
+      Environment:
+        Variables:
+          SQS_QUEUE_URL: !Ref DeliveryQueue
+          HMAC_SECRET_KEY: !Ref HMACSecretKey
+          PAPERPLANE_SECRET_KEY: !Ref PaperplaneSecretKey
+          DEFAULT_SENDER_EMAIL: !Ref DefaultSenderEmail
+          PAPERLANE_LICENSE_KEY: !Ref LicenseKey
+          OTPS_TABLE_NAME: !Ref OtpsTable
+          LOGS_TABLE_NAME: !Ref LogsTable
+          SMS_DISABLED: !Ref SMSDisabled
+
+  DispatcherFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: 'paperplane-dispatcher'
+      Runtime: 'provided.al2023'
+      Handler: 'bootstrap'
+      Role: !GetAtt PaperlaneExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref ReleaseBucket
+        S3Key: !Sub '${ReleaseVersion}/dispatcher.zip'
+      Environment:
+        Variables:
+          SQS_QUEUE_URL: !Ref DeliveryQueue
+          DEFAULT_SENDER_EMAIL: !Ref DefaultSenderEmail
+          META_WHATSAPP_TOKEN: !Ref MetaWhatsAppToken
+          META_PHONE_NUMBER_ID: !Ref MetaPhoneNumberId
+          LOGS_TABLE_NAME: !Ref LogsTable
+          SMS_DISABLED: !Ref SMSDisabled
+
+  # SQS Trigger for Dispatcher
+  SQSEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt DeliveryQueue.Arn
+      FunctionName: !GetAtt DispatcherFunction.Arn
+      BatchSize: 10
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+
+  # ----------------------------------------------------------------------------
+  # E. Direct Lambda Function URL (Zero API Gateway Cost - $0.00 Extra Fee)
+  # ----------------------------------------------------------------------------
+  IngestFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt IngestFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - 'GET'
+          - 'POST'
+          - 'OPTIONS'
+        AllowHeaders:
+          - '*'
+        MaxAge: 86400
+
+  # Public permission to invoke the Function URL directly
+  IngestFunctionUrlPublicPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt IngestFunction.Arn
+      Action: 'lambda:InvokeFunctionUrl'
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+# ==============================================================================
+# 3. OUTPUTS (Shown to Customer after 1-Click Launch)
+# ==============================================================================
+Outputs:
+  ApiEndpoint:
+    Description: 'Direct HTTPS Lambda URL (Drop-in Resend & OTP replacement, Zero API Gateway markup)'
+    Value: !GetAtt IngestFunctionUrl.FunctionUrl
+
+  DeliveryQueueUrl:
+    Description: 'Private SQS Queue URL'
+    Value: !Ref DeliveryQueue
+
+  Status:
+    Description: 'Deployment Status'
+    Value: 'Paperlane is active inside your AWS account boundary with direct Function URL. Zero carrier & gateway markups.'
+

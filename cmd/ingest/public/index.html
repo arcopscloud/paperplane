@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paperplane Console</title>
+  <link rel="icon"
+    href="data:image/png;base64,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"
+    type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Nunito:wght@400;600;700;800&family=Shantell+Sans:wght@500;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #f8f6f0;
+      --card: #fcf8ef;
+      --muted: #eee7da;
+      --ink: #38352f;
+      --ink-soft: #514d44;
+      --accent: #9e3a2e;
+      --highlight: #f0dfa0;
+      --green: #2e7d32;
+      --border: #38352f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Nunito", system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+
+    .sketch-font {
+      font-family: "Shantell Sans", "Nunito", sans-serif;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px 18px 56px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      box-shadow: 3px 3px 0 var(--border);
+      border-radius: 3px;
+      padding: 20px;
+    }
+
+    .card-muted {
+      background: var(--muted);
+      border: 2px solid var(--border);
+      border-radius: 3px;
+      padding: 14px;
+    }
+
+    .btn {
+      font-family: "Shantell Sans", sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 9px 16px;
+      border: 2px solid var(--border);
+      box-shadow: 2px 2px 0 var(--border);
+      background: var(--highlight);
+      color: var(--ink);
+      border-radius: 3px;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+
+    .btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 var(--border);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: var(--paper);
+    }
+
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 2px solid var(--border);
+      border-radius: 3px;
+      background: #fffdf8;
+      color: var(--ink);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .input:focus {
+      background: #fff;
+      box-shadow: 2px 2px 0 var(--accent);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border: 1.5px solid var(--border);
+      background: var(--highlight);
+      border-radius: 3px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1.5px solid var(--border);
+      text-transform: uppercase;
+    }
+
+    .pill-ok {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .pill-warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .pill-err {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      font-family: "Shantell Sans", sans-serif;
+      font-weight: 700;
+      padding: 7px 14px;
+      border: 2px solid var(--border);
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 2px 2px 0 var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid #d6cfc2;
+      vertical-align: top;
+    }
+
+    th {
+      font-family: "Shantell Sans", sans-serif;
+      font-size: 13px;
+      color: var(--ink);
+      border-bottom: 2px solid var(--border);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .err-text {
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .ok-text {
+      color: var(--green);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="row" style="justify-content: space-between; margin-bottom: 24px;">
+      <div class="row" style="gap: 10px;">
+        <a href="https://usepaperplane.tech" target="_blank" rel="noopener noreferrer" class="row" style="gap: 10px; text-decoration: none; color: inherit;" title="Visit usepaperplane.tech">
+        <img
+          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGoAAABqCAYAAABUIcSXAAAMSElEQVR4nO2deWxcxR3Hv/P28rm+EseJ7axdEoi4kjRxvI24WoEKqkQrWlWtWlqpEq2QKKWRquANOVDBDkJFlKK2CLWoooWWcqWFJoVAD5ISOxAgdhLiHPbGsePEe3i9h/d679c/jENI9vi93dm1nbyPlH/2zXznF3/3vZn5zcxbwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA4JJHyBDxvbe1aoKwVqhaGwmxjEC1AmJYAP0gsdvhvH+XjHYuZfIyyr2n805N4C4BcX3mkhQh4DUTKc8tdt6/LZ82L1VyMmpk30OOeML0HIC1uisThQC8BiFeaGnveCWX9i9FdBvl7tl6FWn0DgRq8m7dMI2NLqMGeh5eITTlbSkmnY9hWkbYRo1+9Gh9NJo4DIjqAsbzCRQBxDYIerFljevlwrc3+2EbNdjd9TsAPyhgLKkx7jQATKNO9HS1aYSeQgeTlUvYNJZRg3s6n4cQ3yp0MLq4xExjGTXQ3RkQEPZCB5Mzl4BpWY0aerezXVXEnmIEI4WL1LSsRg32dN4BEi8VIxjpXESmZTVqoLvzawKiOP9JoaB55T0QihlhzwGEvAcRCw7J0Z7jpmW/o/ZuvQ0a/aMYwVQ33YCqRZ/NSiVj41OmefYjGQvIaWgOmsZ49G1dC6LdxQimxO7AgmXfTns9FhpG2NOHkPcgSI1JanVuTK6zDybe71qiJnFEj6i9oQ0V81fAUlIDCAWaGkNgeDcmRrNPxRqX/whmW/YMVcR/GGFPHyJ+XaFlZhbfaVmNmkodJU9zBW0VjWi48s6U10Z6n0Zi0puxfuWCVah13MJtDlpyEmHvQYQ8fYiHT7HrZWWWmZbVqLFdj1SGLdoEV7C66UZULfpCymvewR0Infkwc0AmK5pX/hhCsXCbPEsy6kPI04eQpxdqPKi7flpmgWlZjaIjT9jcvnCUK1jruAWVC1alvDZ+8h0ERrJ3d3Utt6KifgW3yZTEgicQ8vQh7D0E0hJ5aX2GGTItu1G0RXH32FSuYHXjdahqvC7lNd+JnQiOvpdVw1Jah0XX3MVtMiOkJRHx9yPs6cNk4LgUzU/Fi2caL9fX3UVcwRJ7CxYsS50WPNX3DOIRXnfXcOV3Yato4jbLQk2EEfYeQNjTh3jkjFTtQpvGzPV1RQVg44rWLr4ZlQ2rAQBE6lTfMdbLGvVNU153JeZddju7vF4Sk2MIjfUi5OmDlozIFS+Aadzs+SEIsUxGg3po/vxPoJhLC95ONDCAkKcPEd9hECXliksyjXdH7encJoQo3Nc7DakyFYWEtDgivsMIefoQnXAXooUIgOdNZrG1eVXHUT01uX3UYwB+yhUtsbegpvkmWErrIBQLiFREfB/Dc+w1AOzuDmZrFRpX3M0uLxM1HkTYewChsf1IRH3S9YWgxx1rXOy/qcIpRAA/MyoUzF/yVVjLG87OhYQwobzuKlTWr2TLAEBpzVJd5WVislbCvtCJRdf+EAuv+j4qF6yCYiqRpk8k7hvs7voVtzzLKAU4yRUssS9O26/YKhu5MlDMpahpuoFdvpBYyxei1nELmlfdh/rLv4Gy2itkSd/j7nn4m5yCZpacQiPQePtgMn3rFHMZSwMAappvgjBZ2eWLRWn1EpRWL4GmRhHxfoyQpxex0HDOekTicTryxDax9N6MWWaWUSYNY9yxkJYIpw+KmfG2ljWgYv5yZovntK1GEfYcgJac1F03V0qrWmEpqUXI05ujglh40h9yAvhPplIsoyxEgaTg3VGx0AhIS6TM1XG/eXWtt7LKnc/YkVcRnRjMqe5MohHakcUoXh+VNLNnhEQqvAM7QFpy+gMkYwGEPL0Ije3PWr9i/rWwljdwm7ug7bmIBqROjp4D646at6A0Hvalf6SdT9h7AGHvAXb5aYRiRU3zTbrrTVO/9A6EPH0SFxV5EKkInOoGSMupvkD2xxVvMLHEl0APO4N0FktpHcy2GgihIB45nXUpvbrpel0DjvNRzKWwN7TlXD8XIv5+jB19NWeTAIAI/mxlWEYJsUUb7O5iN2y2VaN+6ddhKZv/mc/9J97CxOjelHUsJXVF/yPngxoPwHN8u5Q+UYH2YvYyTAhgP0/sC9dcYBIAVDWmP+9W13pbRs3oxCBOH3oO8dAIN4yCERjejZMfPSVp4EIHHc4Nb2YrxXv0TTEIgDXTs5YtSPm5YrLCWlZ/wRJDWc1S2CpTL2loyQh87p0Iew8CAIJjH6GuYhE/aolMjh+Dz/0mkrFxaZok6DuccnyjiA5DCJZRQph0XbOU1qctr5jLMO+y2zHvstuhJcJQZS9JMEjGxuFzv4nJ8WNSdQlY17pmw4ecsmyjFAXHiZlPTcYDaYfYaorJaGBkN8prr4ClLL1hAKBYyqFYynlBSGJ8eBcCw5LPihMmBeh7LU5X1r5pGrZRBMHO90UDbpTVXHjzxSNn0j42Rvp+D2GywXbOY9Nsq/rkXzVMNjsstmqYrMU5qxDx98Pn3gk1zt7Xw4PwksWkbGhsW39YTzW2UQLaEDHHHsEz+2C22WGzOwBMbelKTHoRTDPim4bUGKLBE+cIpYhDmGApq0dN0w0oqWrlhs8mGRuHb/CNAuyvwHaYsKGlreODXKrzH30Qp/XM+/1D/9YdDAciFfHwKQRGe6QaRVoCgZH/ITDyrjTNKWHsVITasdj5QPZdPRlgG6WqpjNQ9E3qFJMN1vIGKCYbSEsgGhz6NLWUJ9HAANT4hJRHYcR3GL4TOyXvBcQuAdEh62Uo/D7KJPyCvzgL+0InappuxLnZkUTUh9OH/gg1IWfkNjH6HmoWfynn+smoD97Bf8pedt8jFGx0tHXslCnKNsquRSJBwUsjKeYSVDddj/NTWJaSWlTUr0RgWM6Zg+DYhzkZRVoc48O7MXGqW0ocU6J4H6BNLU5XQU6+sI2qrauNBZmJWVtFY9q5VLrJcC6QGkfI04uKedew60R8h+BzvwU1EZITA9F+CGxudbpelSKYBv6EV0diNtO+cSHYWSsWwdP7WEYloz54BrZLPBiHQ0Jgc4vT9Vc5gpnhD891JGaTGXbtaJKXIOLhU4hHRmEtSz3BJjWO8eF30iaD9UKEI0LBgy3tHX+SIshET64PBMQ4O2anJrYBmG1VF1ybHNe1nY1FcPR91H3uKxd8HvYegP/E21AzbA/gQwNE+Hmr0/WMBDHd6DIKIDcgLueUHDv6Cmqavzi1QYVUJGMTiE64EfYeyiXOjIQ8vah13AxhmvoOJSY98A5sz2vTyTQEGlKAhx3trqfyFssDXUYJoB8Ay6h4eBSnP34+p6BywXP8ddgbViPiP6prj3t66BQgOlvbXU9KEMsbfY8+EseYe1zOoneVN1ci/n5E/P156xDhjBD0iEkt+U3z2nXF286UBX13lIIh7o7kXFZ5ZxQiHyl41GaKP7Fo9Zbir6VkQZdRCnCSm0TKtMo7m4wiIKAQPVZaEX+s/uotciZXBUBnH0Wj3DfH6V3lLTZECArQL2GL/8Kxcsv4jAbDQJdRmoYx7hv+9K7yFg+KEPCkWSt5pHntOvnHNAqEvsGEmfxQeU7pXeUtOERRoeC3Npulq2H5z2b2ds4BXUZVJhNhbmI2l1XegkH4Ncz0kGP1BokvoiguuozSk5jNdZVXKkRPmzTtwea1D+Q/851hdM2KiF4wuXuOST7kKh8C/UFAfbClfePATMciC93vPdfzKoOiQ/Rns8DmpnZX/jPfWYbOXB8/MVtUCC8J0CaH03VwpkMpFLqNEsC/AOR2gEkyRPQ3M2hjs3ND9vM8cxz9dxThv0LMuFE7oMDV2ubKaevVXES3UVaT8nJC0zoLEQyDt4mUDa3O9XPnZcSSyOnXbga6O3cIiC/LDiYdRNRtVrC+eY0r4/HJixnddxQAmITYqBEKbhQBe02EBxY7XW8Uuq3ZTs4/9DXQ3bVVAOtlBnMWon0QyqaW9vtfL4j+HCSvX2Qb2NP5hhCC/17RLBChVwhsng2vBp1t5PTom6a8In5HOGR9OV+zCNRvEmLT4vaOv+SjczEj5ccoB7s71wHYqPu3pQiDn0xUn5URx8WMFKMAwLtniz2oWO+FJu6GQMazmwT8XQGedbR3FGXz4sWANKPOZWjvI2s0UpdrhCWCcDUExkH4QCj0gUVJvDsb9yQYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYzHr+DzMMGrUWrHtQAAAAAElFTkSuQmCC"
+          alt="Paperplane" width="36" height="36" style="display: block; object-fit: contain;" />
+        <span class="sketch-font" style="font-size: 26px; font-weight: 700;">Paperplane</span>
+        </a>
+        <span id="session-pill" class="pill pill-ok hidden">Session Active</span>
+      </div>
+      <div class="row" style="gap: 8px;">
+        <a href="https://usepaperplane.tech/docs" target="_blank" rel="noopener noreferrer" class="btn btn-ghost"
+          style="padding: 8px 14px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;"
+          title="Open Paperplane Docs">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+          Docs ↗
+        </a>
+        <button id="copy-aws-cmd-btn" class="btn btn-ghost" type="button" style="padding: 8px 14px; font-size: 13px;"
+          title="Copy AWS CloudShell command to read PAPERPLANE_SECRET_KEY">
+          Copy AWS Secret CLI
+        </button>
+        <button id="logout-btn" class="btn btn-ghost hidden" type="button" style="padding: 8px 14px; font-size: 13px;">
+          Lock / Sign Out
+        </button>
+      </div>
+    </header>
+
+    <!-- Login View -->
+    <section id="login-view" class="card hidden" style="max-width: 480px; margin: 48px auto;">
+      <h1 class="sketch-font" style="margin: 0 0 8px; font-size: 24px;">Unlock Your Paperplane Instance</h1>
+      <p style="margin: 0 0 18px; color: var(--ink-soft); font-size: 14px; line-height: 1.5;">
+        Enter your <code class="mono">PAPERPLANE_SECRET_KEY</code> from CloudFormation Outputs. Your browser receives an
+        <code class="mono">HttpOnly</code> session cookie until the secret is rotated.
+      </p>
+      <form id="login-form" style="display: grid; gap: 12px;">
+        <input id="secret-input" class="input mono" type="password" placeholder="Paste PAPERPLANE_SECRET_KEY..."
+          autocomplete="current-password" required />
+        <div id="login-error" class="err-text hidden"></div>
+        <button class="btn btn-primary" type="submit">Unlock Dashboard</button>
+      </form>
+    </section>
+
+    <!-- Authenticated Dashboard -->
+    <main id="dashboard-view" class="hidden">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="logs" type="button">Delivery Logs</button>
+        <button class="tab-btn" data-tab="test" type="button">Send &amp; Verify OTP</button>
+        <button class="tab-btn" data-tab="domains" type="button">SES Domains</button>
+      </div>
+
+      <!-- Tab: Logs -->
+      <section id="tab-logs" class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <div class="row">
+            <h2 class="sketch-font" style="margin: 0; font-size: 20px;">Delivery Logs</h2>
+            <span id="logs-range-label" class="mono" style="font-size: 12px; color: var(--ink-soft);">Last 30 days</span>
+            <input id="log-date" class="input mono" type="date" style="width: auto; padding: 6px 10px;" title="Filter by date (clear for last 30 days)" />
+          </div>
+          <div class="row" style="gap: 6px;">
+            <button id="logs-prev" class="btn btn-ghost" type="button" style="padding: 6px 11px; font-size: 13px;" title="Newer 50 logs" disabled>&larr;</button>
+            <span id="logs-window" class="mono" style="font-size: 12px; color: var(--ink-soft); min-width: 68px; text-align: center;">1–50</span>
+            <button id="logs-next" class="btn btn-ghost" type="button" style="padding: 6px 11px; font-size: 13px;" title="Older 50 logs" disabled>&rarr;</button>
+            <button id="refresh-logs" class="btn" type="button" style="padding: 6px 14px; font-size: 13px;">Refresh</button>
+          </div>
+        </div>
+        <div id="logs-error" class="err-text hidden" style="margin-bottom: 10px;"></div>
+        <div class="no-scrollbar" style="height: 460px; overflow-y: auto; overflow-x: hidden; border: 1px solid #d6cfc2; border-radius: 3px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="position: sticky; top: 0; background: var(--card); z-index: 1;">Time</th>
+                <th style="position: sticky; top: 0; background: var(--card); z-index: 1;">Recipient</th>
+                <th style="position: sticky; top: 0; background: var(--card); z-index: 1;">Channel</th>
+                <th style="position: sticky; top: 0; background: var(--card); z-index: 1;">Status</th>
+                <th style="position: sticky; top: 0; background: var(--card); z-index: 1;">Details</th>
+              </tr>
+            </thead>
+            <tbody id="logs-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Send & Verify Test -->
+      <section id="tab-test" class="grid-2 hidden">
+        <div class="card">
+          <h2 class="sketch-font" style="margin: 0 0 10px; font-size: 19px;">1. Send Test OTP</h2>
+          <form id="send-form" style="display: grid; gap: 10px;">
+            <input id="send-to" class="input mono" type="text" placeholder="user@example.com or +918xxxxxxx0"
+              required />
+            <input id="send-from" class="input mono" type="text"
+              placeholder="Optional From (e.g. otp@yourdomain.com)" />
+            <button class="btn btn-primary" type="submit">Send OTP</button>
+            <div id="send-result" class="mono" style="font-size: 12px; white-space: pre-wrap;"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="sketch-font" style="margin: 0 0 10px; font-size: 19px;">2. Verify OTP</h2>
+          <form id="verify-form" style="display: grid; gap: 10px;">
+            <input id="verify-to" class="input mono" type="text" placeholder="Recipient email or phone" required />
+            <input id="verify-code" class="input mono" type="text" placeholder="6-digit OTP code" required />
+            <button class="btn" type="submit">Verify Code</button>
+            <div id="verify-result" class="mono" style="font-size: 12px; white-space: pre-wrap;"></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab: SES Domains -->
+      <section id="tab-domains" class="card hidden">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <div>
+            <h2 class="sketch-font" style="margin: 0; font-size: 20px;">Custom Domain &amp; SES DKIM</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--ink-soft);">
+              Verify your sending domain in Amazon SES so you can send OTPs from <code
+                class="mono">otp@yourdomain.com</code>.
+            </p>
+          </div>
+          <div id="domain-status-badge" class="hidden"></div>
+        </div>
+        <form id="domain-form" class="row" style="margin-bottom: 14px;">
+          <input id="domain-input" class="input mono" type="text" placeholder="yourdomain.com" style="max-width: 320px;"
+            required />
+          <button class="btn btn-primary" type="submit">Register / Generate DKIM</button>
+          <button id="domain-status-btn" class="btn btn-ghost" type="button">Check Status</button>
+        </form>
+        <div id="domain-error" class="err-text hidden" style="margin-bottom: 10px;"></div>
+        <div id="domain-parsed" class="hidden" style="display: grid; gap: 12px;">
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 72px;">Type</th>
+                  <th>DNS Name / Host</th>
+                  <th>Target / Value</th>
+                </tr>
+              </thead>
+              <tbody id="domain-records-body"></tbody>
+            </table>
+          </div>
+          <div class="card-muted row" style="justify-content: space-between; font-size: 12.5px;">
+            <span><strong>Cloudflare tip:</strong> Set Proxy status to <strong>DNS Only</strong> (gray cloud) for all 3
+              CNAME records.</span>
+            <span class="row" style="gap: 8px;">
+              <a href="https://dash.cloudflare.com" target="_blank" rel="noreferrer"
+                style="color: var(--accent); font-weight: 700;">Cloudflare</a>
+              <a href="https://console.aws.amazon.com/route53" target="_blank" rel="noreferrer"
+                style="color: var(--accent); font-weight: 700;">Route53</a>
+              <a href="https://dcc.godaddy.com" target="_blank" rel="noreferrer"
+                style="color: var(--accent); font-weight: 700;">GoDaddy</a>
+              <a href="https://ap.www.namecheap.com" target="_blank" rel="noreferrer"
+                style="color: var(--accent); font-weight: 700;">Namecheap</a>
+            </span>
+          </div>
+        </div>
+      </section>
+      <div class="card-muted row" style="margin-top: 14px; justify-content: space-between; align-items: flex-end; padding: 12px 14px; gap: 12px;">
+        <div style="display: grid; gap: 6px; min-width: 0; flex: 1;">
+          <span class="sketch-font" style="font-size: 13px; font-weight: 700;">Use Custom URL in SDK:</span>
+          <code class="mono" style="font-size: 12px; background: var(--paper); border: 1px solid #d6cfc2; border-radius: 3px; padding: 6px 10px; overflow-x: auto; white-space: nowrap;">pp.BaseURL = "<span id="sdk-base-url"></span>"</code>
+        </div>
+        <button id="copy-base-url-btn" class="btn btn-ghost" type="button" style="padding: 6px 12px; font-size: 12px; flex-shrink: 0;">Copy</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const loginView = document.getElementById("login-view");
+    const dashView = document.getElementById("dashboard-view");
+    const sessionPill = document.getElementById("session-pill");
+    const logoutBtn = document.getElementById("logout-btn");
+    const loginErr = document.getElementById("login-error");
+    document.getElementById("sdk-base-url").textContent = window.location.origin;
+    document.getElementById("copy-base-url-btn").addEventListener("click", async () => {
+      const btn = document.getElementById("copy-base-url-btn");
+      await navigator.clipboard.writeText(`pp.BaseURL = "${window.location.origin}"`);
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = "Copy"; }, 1800);
+    });
+
+    function showLogin() {
+      loginView.classList.remove("hidden");
+      dashView.classList.add("hidden");
+      sessionPill.classList.add("hidden");
+      logoutBtn.classList.add("hidden");
+    }
+
+    function showDashboard() {
+      loginView.classList.add("hidden");
+      dashView.classList.remove("hidden");
+      sessionPill.classList.remove("hidden");
+      logoutBtn.classList.remove("hidden");
+      loadLogs();
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, { credentials: "same-origin", ...opts });
+      if (res.status === 401 && !path.startsWith("/auth/")) {
+        showLogin();
+        throw new Error("Session expired or secret key rotated");
+      }
+      const text = await res.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      return data;
+    }
+
+    async function checkSession() {
+      try {
+        await api("/auth/session");
+        showDashboard();
+      } catch {
+        showLogin();
+      }
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginErr.classList.add("hidden");
+      const key = document.getElementById("secret-input").value.trim();
+      try {
+        await api("/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ api_key: key }),
+        });
+        document.getElementById("secret-input").value = "";
+        showDashboard();
+      } catch (err) {
+        loginErr.textContent = err.message;
+        loginErr.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
+      showLogin();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        ["logs", "test", "domains"].forEach((id) => {
+          document.getElementById("tab-" + id).classList.toggle("hidden", id !== target);
+        });
+      });
+    });
+
+    let logsOffset = 0;
+    const logsLimit = 50;
+
+    async function loadLogs(reset = false) {
+      if (reset) logsOffset = 0;
+      const errEl = document.getElementById("logs-error");
+      const body = document.getElementById("logs-body");
+      const prevBtn = document.getElementById("logs-prev");
+      const nextBtn = document.getElementById("logs-next");
+      const winEl = document.getElementById("logs-window");
+      const rangeEl = document.getElementById("logs-range-label");
+      errEl.classList.add("hidden");
+      const d = document.getElementById("log-date").value;
+      rangeEl.textContent = d ? d : "Last 30 days";
+      const qs = `?limit=${logsLimit}&offset=${logsOffset}` + (d ? `&date=${encodeURIComponent(d)}` : "");
+      try {
+        const data = await api("/logs" + qs);
+        const logs = Array.isArray(data.logs) ? data.logs : [];
+        const hasMore = Boolean(data.has_more);
+        prevBtn.disabled = logsOffset === 0;
+        nextBtn.disabled = !hasMore;
+        winEl.textContent = logs.length
+          ? `${logsOffset + 1}–${logsOffset + logs.length}`
+          : `${logsOffset + 1}–${logsOffset}`;
+        if (!logs.length) {
+          body.innerHTML = '<tr><td colspan="5" style="color:#514d44;">No delivery logs found.</td></tr>';
+          return;
+        }
+        body.innerHTML = logs.map((l) => {
+          const st = (l.status || "QUEUED").toUpperCase();
+          const cls = st === "DELIVERED" || st === "VERIFIED" ? "pill-ok" : st === "FAILED" ? "pill-err" : "pill-warn";
+          const ts = l.created_at ? new Date(Number(l.created_at) * 1000 || l.created_at).toLocaleString() : "-";
+          const detail = l.error || l.carrier_response || l.message_id || l.id || "-";
+          return `<tr>
+            <td class="mono">${escapeHtml(ts)}</td>
+            <td class="mono">${escapeHtml(l.recipient || l.to || "-")}</td>
+            <td class="mono">${escapeHtml(l.channel || l.mode || "-")}</td>
+            <td><span class="pill ${cls}">${escapeHtml(st)}</span></td>
+            <td class="mono">${escapeHtml(String(detail))}</td>
+          </tr>`;
+        }).join("");
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    document.getElementById("refresh-logs").addEventListener("click", () => loadLogs(true));
+    document.getElementById("log-date").addEventListener("change", () => loadLogs(true));
+    document.getElementById("logs-prev").addEventListener("click", () => {
+      if (logsOffset >= logsLimit) {
+        logsOffset -= logsLimit;
+        loadLogs(false);
+      }
+    });
+    document.getElementById("logs-next").addEventListener("click", () => {
+      logsOffset += logsLimit;
+      loadLogs(false);
+    });
+
+    document.getElementById("send-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const out = document.getElementById("send-result");
+      const to = document.getElementById("send-to").value.trim();
+      const from = document.getElementById("send-from").value.trim();
+      try {
+        const res = await api("/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(from ? { to, from } : { to }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+        document.getElementById("verify-to").value = to;
+        loadLogs();
+      } catch (err) {
+        out.textContent = "Error: " + err.message;
+      }
+    });
+
+    document.getElementById("verify-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const out = document.getElementById("verify-result");
+      try {
+        const res = await api("/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            to: document.getElementById("verify-to").value.trim(),
+            otp: document.getElementById("verify-code").value.trim(),
+          }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+      } catch (err) {
+        out.textContent = "Error: " + err.message;
+      }
+    });
+
+    function copyText(btn, text) {
+      navigator.clipboard.writeText(text).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = prev; }, 1400);
+      }).catch(() => {
+        btn.textContent = "Failed";
+      });
+    }
+
+    function renderDomainResponse(res) {
+      const errEl = document.getElementById("domain-error");
+      const parsed = document.getElementById("domain-parsed");
+      const badge = document.getElementById("domain-status-badge");
+      const tbody = document.getElementById("domain-records-body");
+      errEl.classList.add("hidden");
+
+      const status = String(res.status || (res.verified ? "VERIFIED" : "PENDING")).toUpperCase();
+      const cls = res.verified || status === "SUCCESS" || status === "VERIFIED" ? "pill-ok" : "pill-warn";
+      badge.innerHTML = `<span class="pill ${cls}">${escapeHtml(res.domain || "")} • ${escapeHtml(status)}</span>`;
+      badge.classList.remove("hidden");
+
+      const records = Array.isArray(res.dkim_records) ? res.dkim_records : [];
+      if (!records.length) {
+        tbody.innerHTML = '<tr><td colspan="3" style="color:#514d44;">No DKIM records returned yet.</td></tr>';
+      } else {
+        tbody.innerHTML = records.map((rec) => `
+          <tr>
+            <td><span class="pill pill-warn">${escapeHtml(rec.type || "CNAME")}</span></td>
+            <td>
+              <div class="row" style="justify-content: space-between; flex-wrap: nowrap;">
+                <code class="mono" style="word-break: break-all;">${escapeHtml(rec.name || "")}</code>
+                <button class="btn btn-ghost" type="button" style="padding: 3px 8px; font-size: 11px; flex-shrink: 0;" data-copy="${escapeHtml(rec.name || "")}">Copy</button>
+              </div>
+            </td>
+            <td>
+              <div class="row" style="justify-content: space-between; flex-wrap: nowrap;">
+                <code class="mono" style="word-break: break-all;">${escapeHtml(rec.value || "")}</code>
+                <button class="btn btn-ghost" type="button" style="padding: 3px 8px; font-size: 11px; flex-shrink: 0;" data-copy="${escapeHtml(rec.value || "")}">Copy</button>
+              </div>
+            </td>
+          </tr>
+        `).join("");
+        tbody.querySelectorAll("button[data-copy]").forEach((btn) => {
+          btn.addEventListener("click", () => copyText(btn, btn.getAttribute("data-copy") || ""));
+        });
+      }
+      parsed.classList.remove("hidden");
+    }
+
+    document.getElementById("domain-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("domain-error");
+      const parsed = document.getElementById("domain-parsed");
+      errEl.classList.add("hidden");
+      try {
+        const res = await api("/domain/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ domain: document.getElementById("domain-input").value.trim() }),
+        });
+        renderDomainResponse(res);
+      } catch (err) {
+        parsed.classList.add("hidden");
+        errEl.textContent = "Error: " + err.message;
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("domain-status-btn").addEventListener("click", async () => {
+      const domain = document.getElementById("domain-input").value.trim();
+      const errEl = document.getElementById("domain-error");
+      const parsed = document.getElementById("domain-parsed");
+      errEl.classList.add("hidden");
+      if (!domain) {
+        errEl.textContent = "Enter a domain first.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      try {
+        const res = await api("/domain/status?domain=" + encodeURIComponent(domain));
+        renderDomainResponse(res);
+      } catch (err) {
+        parsed.classList.add("hidden");
+        errEl.textContent = "Error: " + err.message;
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    checkSession();
+
+    const regionMatch = window.location.hostname.match(/\.lambda-url\.([a-z0-9-]+)\.on\.aws$/i);
+    const regionFlag = regionMatch ? ` --region ${regionMatch[1]}` : "";
+    const awsCmd = `aws lambda get-function-configuration --function-name paperplane-ingest${regionFlag} --query 'Environment.Variables.PAPERPLANE_SECRET_KEY' --output text`;
+    document.getElementById("copy-aws-cmd-btn").addEventListener("click", () => {
+      copyText(document.getElementById("copy-aws-cmd-btn"), awsCmd);
+    });
+  </script>
+</body>
+
+</html>
