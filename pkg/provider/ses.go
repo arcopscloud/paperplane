@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"paperplane/pkg/types"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -15,7 +16,11 @@ type SESProvider struct {
 }
 
 func NewSESProvider(ctx context.Context) (*SESProvider, error) {
-	cfg, err := config.LoadDefaultConfig(ctx)
+	opts := []func(*config.LoadOptions) error{}
+	if region := os.Getenv("SES_REGION"); region != "" {
+		opts = append(opts, config.WithRegion(region))
+	}
+	cfg, err := config.LoadDefaultConfig(ctx, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load AWS config for SES: %w", err)
 	}
