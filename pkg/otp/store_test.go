@@ -97,3 +97,33 @@ func TestStore_TokenAutoExpiration(t *testing.T) {
 		t.Fatalf("Expected expired token to be excluded, got: %v", tokens)
 	}
 }
+
+func TestStore_CooldownTenantScopedAndNormalized(t *testing.T) {
+	ctx := context.Background()
+	store := NewStoreWithClient(nil, "test_otps")
+
+	// 1. First request allowed for tenant-a
+	allowed, retryAfter, err := store.CheckAndSetCooldown(ctx, "User@Example.com", "tenant-a", 1*time.Second)
+	if err != nil || !allowed || retryAfter != 0 {
+		t.Fatalf("expected first send allowed, got allowed=%v retryAfter=%d err=%v", allowed, retryAfter, err)
+	}
+
+	// 2. Duplicate normalized recipient on same tenant blocked
+	allowed, retryAfter, err = store.CheckAndSetCooldown(ctx, "  user@example.com ", "tenant-a", 1*time.Second)
+	if err != nil || allowed || retryAfter <= 0 {
+		t.Fatalf("expected duplicate blocked with retryAfter>0, got allowed=%v retryAfter=%d err=%v", allowed, retryAfter, err)
+	}
+
+	// 3. Same recipient on a different tenant MUST be allowed
+	allowed, _, err = store.CheckAndSetCooldown(ctx, "user@example.com", "tenant-b", 1*time.Second)
+	if err != nil || !allowed {
+		t.Fatalf("expected different tenant allowed, got allowed=%v err=%v", allowed, err)
+	}
+
+	// 4. After cooldown expires, tenant-a is allowed again
+	time.Sleep(1100 * time.Millisecond)
+	allowed, _, err = store.CheckAndSetCooldown(ctx, "user@example.com", "tenant-a", 1*time.Second)
+	if err != nil || !allowed {
+		t.Fatalf("expected send allowed after cooldown expiry, got allowed=%v err=%v", allowed, err)
+	}
+}

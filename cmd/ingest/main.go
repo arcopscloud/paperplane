@@ -2,9 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -48,10 +53,7 @@ func init() {
 		secretKey = "arcops-default-otp-secret-key-change-in-prod"
 	}
 
-	defaultSender = os.Getenv("DEFAULT_SENDER_EMAIL")
-	if defaultSender == "" {
-		defaultSender = "noreply@arcopscloud.in"
-	}
+	defaultSender = strings.TrimSpace(os.Getenv("DEFAULT_SENDER_EMAIL"))
 
 	// High-throughput connection pooling to eliminate ephemeral port exhaustion at 1200+ req/s
 	httpClient := &http.Client{
@@ -86,13 +88,19 @@ func SetupRouter() *chi.Mux {
 	// 1. Master Secret Authentication Middleware (Protects all endpoints except public dashboard shell & /health)
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/health" || r.URL.Path == "/" || r.URL.Path == "/paperplane.png" || strings.HasPrefix(r.URL.Path, "/auth/") {
+			if r.URL.Path == "/health" || r.URL.Path == "/" || r.URL.Path == "/paperplane.png" || strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/webhooks/") {
 				next.ServeHTTP(w, r)
 				return
 			}
 
-			expectedSecret := os.Getenv("PAPERPLANE_SECRET_KEY")
-			if expectedSecret != "" {
+			expectedSecret := strings.TrimSpace(os.Getenv("PAPERPLANE_SECRET_KEY"))
+			if expectedSecret == "" {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				w.Write([]byte(`{"error":"PAPERPLANE_SECRET_KEY not configured"}`))
+				return
+			}
+			{
 				authHeader := r.Header.Get("Authorization")
 				secretHeader := r.Header.Get("X-Paperplane-Secret")
 				apiKeyHeader := r.Header.Get("X-API-Key")
@@ -124,7 +132,7 @@ func SetupRouter() *chi.Mux {
 	// 2. Commercial AWS Marketplace License enforcement middleware (No-op in Open Source build)
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/health" || r.URL.Path == "/" || r.URL.Path == "/paperplane.png" || strings.HasPrefix(r.URL.Path, "/auth/") {
+			if r.URL.Path == "/health" || r.URL.Path == "/" || r.URL.Path == "/paperplane.png" || strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/webhooks/") {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -147,6 +155,10 @@ func SetupRouter() *chi.Mux {
 	// Pure OTP Endpoints (Email, SMS, WhatsApp)
 	r.Post("/send", handleOTPSend)
 	r.Post("/verify", handleOTPVerify)
+
+	// Auth Provider Webhook Adapters (Supabase & Clerk)
+	r.Post("/webhooks/supabase", handleSupabaseWebhook)
+	r.Post("/webhooks/clerk", handleClerkWebhook)
 
 	// Delivery Logs Endpoint for Dashboard & Status tracking
 	r.Get("/logs", handleGetLogs)
@@ -244,11 +256,36 @@ func handleOTPSend(w http.ResponseWriter, r *http.Request) {
 
 	tenantID := extractTenantID(r, req.TenantID)
 
+	// Per-tenant, per-recipient OTP resend cooldown (skipped when unset/0 or TEST_MODE=true)
+	if !strings.EqualFold(os.Getenv("TEST_MODE"), "true") {
+		if raw := strings.TrimSpace(os.Getenv("OTP_COOLDOWN_SECONDS")); raw != "" {
+			if secs, err := strconv.Atoi(raw); err == nil && secs > 0 {
+				allowed, retryAfter, _ := otpStore.CheckAndSetCooldown(r.Context(), req.To, tenantID, time.Duration(secs)*time.Second)
+				if !allowed {
+					w.Header().Set("Content-Type", "application/json")
+					w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+					w.WriteHeader(http.StatusTooManyRequests)
+					json.NewEncoder(w).Encode(map[string]interface{}{
+						"error":       "Please wait before requesting another OTP",
+						"retry_after": retryAfter,
+					})
+					return
+				}
+			}
+		}
+	}
+
 	var code string
 	if req.Code != "" {
-		code = req.Code
+		code = strings.TrimSpace(req.Code)
 	} else if req.OTP != "" {
-		code = req.OTP
+		code = strings.TrimSpace(req.OTP)
+	}
+	if code != "" {
+		if !isNumericOTP(code) {
+			http.Error(w, `{"error":"custom otp must be 4-8 numeric digits"}`, http.StatusBadRequest)
+			return
+		}
 	} else {
 		var err error
 		code, err = otp.GenerateNumericOTP(6)
@@ -258,10 +295,15 @@ func handleOTPSend(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	expiry := time.Duration(req.ExpirySeconds) * time.Second
-	if req.ExpirySeconds <= 0 {
-		expiry = 5 * time.Minute
+	expirySecs := req.ExpirySeconds
+	if expirySecs <= 0 {
+		expirySecs = 300
+	} else if expirySecs < 60 {
+		expirySecs = 60
+	} else if expirySecs > 3600 {
+		expirySecs = 3600
 	}
+	expiry := time.Duration(expirySecs) * time.Second
 
 	token, err := otp.SignToken(secretKey, req.To, code, expiry)
 	if err != nil {
@@ -293,19 +335,12 @@ func handleOTPSend(w http.ResponseWriter, r *http.Request) {
 	// Passes optional tenantID for Multi-Tenant isolation
 	otpStore.SaveWithChannel(r.Context(), req.To, token, string(channel), expiry, tenantID)
 
-	fromAddr := req.From
+	fromAddr := strings.TrimSpace(req.From)
 	if fromAddr == "" {
 		fromAddr = defaultSender
 	}
 
 	msgID := fmt.Sprintf("msg_otp_%d", time.Now().UnixNano())
-
-	// 1. Write initial status = "QUEUED" to DynamoDB paperplane_logs
-	var logDate, logSK string
-	if logStore != nil {
-		logDate, logSK, _ = logStore.LogQueued(r.Context(), msgID, req.To, string(channel), tenantID)
-	}
-
 	appName := strings.TrimSpace(req.AppName)
 	if appName == "" && req.From != "" {
 		appName = req.From
@@ -319,7 +354,6 @@ func handleOTPSend(w http.ResponseWriter, r *http.Request) {
 		templateName = "self"
 	}
 
-	// Short, notification-friendly Subject: "{{code}} : OTP for {{company}}" OR "{{code}} : Your OTP"
 	emailSubject := req.Subject
 	if emailSubject == "" {
 		if appName != "" {
@@ -329,29 +363,16 @@ func handleOTPSend(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Dynamic clean body
-	emailBody := fmt.Sprintf("Your verification code is %s. Valid for 5 minutes.", code)
+	expiryMins := int(expiry.Minutes())
+	if expiryMins < 1 {
+		expiryMins = 1
+	}
+	emailBody := fmt.Sprintf("Your verification code is %s. Valid for %d minutes.", code, expiryMins)
 	if appName != "" {
-		emailBody = fmt.Sprintf("Your verification code for %s is %s. Valid for 5 minutes.", appName, code)
+		emailBody = fmt.Sprintf("Your verification code for %s is %s. Valid for %d minutes.", appName, code, expiryMins)
 	}
 
-	payload := types.MessagePayload{
-		ID:           msgID,
-		TenantID:     tenantID,
-		Mode:         channel,
-		From:         fromAddr,
-		To:           req.To,
-		Subject:      emailSubject,
-		Body:         emailBody,
-		Parameters:   []string{code, appName},
-		TemplateName: templateName,
-		LogDate:      logDate,
-		LogSK:        logSK,
-		CreatedAt:    time.Now(),
-	}
-
-	// 2. Push message to SQS queue for worker dispatch
-	if err := pushToSQS(r.Context(), payload); err != nil {
+	if err := enqueueDelivery(r.Context(), msgID, tenantID, channel, fromAddr, req.To, emailSubject, emailBody, code, appName, templateName); err != nil {
 		http.Error(w, fmt.Sprintf(`{"error":"failed to enqueue message: %v"}`, err), http.StatusInternalServerError)
 		return
 	}
@@ -546,4 +567,210 @@ func handleDomainStatus(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(resp)
 }
+
+func isNumericOTP(s string) bool {
+	if len(s) < 4 || len(s) > 8 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func enqueueDelivery(ctx context.Context, msgID, tenantID string, mode types.DeliveryMode, fromAddr, to, subject, body, code, appName, templateName string) error {
+	var logDate, logSK string
+	if logStore != nil {
+		logDate, logSK, _ = logStore.LogQueued(ctx, msgID, to, string(mode), tenantID)
+	}
+	payload := types.MessagePayload{
+		ID:           msgID,
+		TenantID:     tenantID,
+		Mode:         mode,
+		From:         fromAddr,
+		To:           to,
+		Subject:      subject,
+		Body:         body,
+		Parameters:   []string{code, appName},
+		TemplateName: templateName,
+		LogDate:      logDate,
+		LogSK:        logSK,
+		CreatedAt:    time.Now(),
+	}
+	return pushToSQS(ctx, payload)
+}
+
+func verifyStandardWebhook(msgID, ts, sigHeader string, body []byte, secret string) bool {
+	if msgID == "" || ts == "" || sigHeader == "" || secret == "" {
+		return false
+	}
+	tsInt, err := strconv.ParseInt(ts, 10, 64)
+	if err != nil || math.Abs(float64(time.Now().Unix()-tsInt)) > 300 {
+		return false
+	}
+	rawSecret := strings.TrimPrefix(strings.TrimSpace(secret), "v1,")
+	rawSecret = strings.TrimPrefix(rawSecret, "whsec_")
+	key, err := base64.StdEncoding.DecodeString(rawSecret)
+	if err != nil {
+		return false
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(msgID + "." + ts + "." + string(body)))
+	expected := base64.StdEncoding.EncodeToString(mac.Sum(nil))
+	for _, part := range strings.Fields(sigHeader) {
+		if strings.HasPrefix(part, "v1,") {
+			sig := strings.TrimPrefix(part, "v1,")
+			if hmac.Equal([]byte(sig), []byte(expected)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func phoneDeliveryMode() types.DeliveryMode {
+	smsDisabled := strings.EqualFold(os.Getenv("SMS_DISABLED"), "true") || os.Getenv("SMS_DISABLED") == "1"
+	if !smsDisabled && strings.EqualFold(os.Getenv("DEFAULT_PHONE_CHANNEL"), "sms") {
+		return types.ModeSMS
+	}
+	return types.ModeWhatsApp
+}
+
+type supabaseHookPayload struct {
+	User struct {
+		Email string `json:"email"`
+		Phone string `json:"phone"`
+	} `json:"user"`
+	EmailData *struct {
+		Token string `json:"token"`
+	} `json:"email_data"`
+	SMS *struct {
+		OTP string `json:"otp"`
+	} `json:"sms"`
+}
+
+func handleSupabaseWebhook(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+	hookSecret := strings.TrimSpace(os.Getenv("SUPABASE_WEBHOOK_SECRET"))
+	if !verifyStandardWebhook(r.Header.Get("webhook-id"), r.Header.Get("webhook-timestamp"), r.Header.Get("webhook-signature"), body, hookSecret) {
+		http.Error(w, `{"error":"unauthorized: invalid webhook signature"}`, http.StatusUnauthorized)
+		return
+	}
+
+	var hook supabaseHookPayload
+	if err := json.Unmarshal(body, &hook); err != nil {
+		http.Error(w, `{"error":"invalid JSON payload"}`, http.StatusBadRequest)
+		return
+	}
+
+	var to, code string
+	var mode types.DeliveryMode
+	if hook.EmailData != nil && strings.TrimSpace(hook.User.Email) != "" {
+		to = strings.TrimSpace(hook.User.Email)
+		code = strings.TrimSpace(hook.EmailData.Token)
+		mode = types.ModeEmail
+	} else if hook.SMS != nil && strings.TrimSpace(hook.User.Phone) != "" {
+		to = strings.TrimSpace(hook.User.Phone)
+		code = strings.TrimSpace(hook.SMS.OTP)
+		mode = phoneDeliveryMode()
+	} else {
+		http.Error(w, `{"error":"missing email or phone payload"}`, http.StatusBadRequest)
+		return
+	}
+
+	if !isNumericOTP(code) {
+		http.Error(w, `{"error":"otp must be 4-8 numeric digits"}`, http.StatusBadRequest)
+		return
+	}
+
+	msgID := fmt.Sprintf("msg_sb_%d", time.Now().UnixNano())
+	tenantID := extractTenantID(r, "")
+	if err := enqueueDelivery(r.Context(), msgID, tenantID, mode, defaultSender, to, fmt.Sprintf("%s : Your OTP", code), fmt.Sprintf("Your verification code is %s.", code), code, "", "self"); err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"failed to enqueue message: %v"}`, err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte(`{}`))
+}
+
+type clerkHookPayload struct {
+	Type string `json:"type"`
+	Data struct {
+		ToEmailAddress string `json:"to_email_address"`
+		Recipient      string `json:"recipient"`
+		ToPhoneNumber  string `json:"to_phone_number"`
+		PhoneNumber    string `json:"phone_number"`
+		Data           struct {
+			OTPCode string `json:"otp_code"`
+		} `json:"data"`
+	} `json:"data"`
+}
+
+func handleClerkWebhook(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+	hookSecret := strings.TrimSpace(os.Getenv("CLERK_WEBHOOK_SECRET"))
+	if !verifyStandardWebhook(r.Header.Get("svix-id"), r.Header.Get("svix-timestamp"), r.Header.Get("svix-signature"), body, hookSecret) {
+		http.Error(w, `{"error":"unauthorized: invalid webhook signature"}`, http.StatusUnauthorized)
+		return
+	}
+
+	var hook clerkHookPayload
+	if err := json.Unmarshal(body, &hook); err != nil {
+		http.Error(w, `{"error":"invalid JSON payload"}`, http.StatusBadRequest)
+		return
+	}
+
+	code := strings.TrimSpace(hook.Data.Data.OTPCode)
+	var to string
+	var mode types.DeliveryMode
+
+	switch hook.Type {
+	case "email.created":
+		to = strings.TrimSpace(hook.Data.ToEmailAddress)
+		if to == "" {
+			to = strings.TrimSpace(hook.Data.Recipient)
+		}
+		mode = types.ModeEmail
+	case "sms.created":
+		to = strings.TrimSpace(hook.Data.ToPhoneNumber)
+		if to == "" {
+			to = strings.TrimSpace(hook.Data.PhoneNumber)
+		}
+		mode = phoneDeliveryMode()
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"ignored":true}`))
+		return
+	}
+
+	if to == "" || !isNumericOTP(code) {
+		http.Error(w, `{"error":"missing recipient or non-numeric otp (4-8 digits required)"}`, http.StatusBadRequest)
+		return
+	}
+
+	msgID := fmt.Sprintf("msg_ck_%d", time.Now().UnixNano())
+	tenantID := extractTenantID(r, "")
+	if err := enqueueDelivery(r.Context(), msgID, tenantID, mode, defaultSender, to, fmt.Sprintf("%s : Your OTP", code), fmt.Sprintf("Your verification code is %s.", code), code, "", "self"); err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"failed to enqueue message: %v"}`, err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte(`{}`))
+}
+
 

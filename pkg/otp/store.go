@@ -2,8 +2,10 @@ package otp
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,13 +42,15 @@ type OTPRecord struct {
 
 // MemoryOTPStore provides fast, concurrent-safe in-memory cache
 type MemoryCache struct {
-	mu    sync.RWMutex
-	items map[string][]TokenRecord
+	mu        sync.RWMutex
+	items     map[string][]TokenRecord
+	cooldowns map[string]int64
 }
 
 func newMemoryCache() *MemoryCache {
 	return &MemoryCache{
-		items: make(map[string][]TokenRecord),
+		items:     make(map[string][]TokenRecord),
+		cooldowns: make(map[string]int64),
 	}
 }
 
@@ -314,4 +318,107 @@ func (s *Store) Delete(ctx context.Context, recipient string, tenantID ...string
 	s.mem.mu.Lock()
 	defer s.mem.mu.Unlock()
 	delete(s.mem.items, key)
+}
+
+func makeCooldownKey(recipient, tenantID string) string {
+	norm := strings.ToLower(strings.TrimSpace(recipient))
+	tid := strings.TrimSpace(tenantID)
+	if tid == "" {
+		return "COOLDOWN#" + norm
+	}
+	return "COOLDOWN#" + tid + "#" + norm
+}
+
+// CheckAndSetCooldown enforces a per-tenant, per-recipient OTP send cooldown using the
+// existing paperplane_otps DynamoDB table (with TTL cleanup). Fails open on unexpected DB errors.
+func (s *Store) CheckAndSetCooldown(ctx context.Context, recipient, tenantID string, cooldown time.Duration) (allowed bool, retryAfter int, err error) {
+	if cooldown <= 0 {
+		return true, 0, nil
+	}
+
+	nowUnix := time.Now().Unix()
+	expiresAt := nowUnix + int64(cooldown.Seconds())
+	key := makeCooldownKey(recipient, tenantID)
+
+	if s.client != nil {
+		item := map[string]dynamoTypes.AttributeValue{
+			"identifier": &dynamoTypes.AttributeValueMemberS{Value: key},
+			"expires_at": &dynamoTypes.AttributeValueMemberN{Value: timeInt64ToString(expiresAt)},
+			"updated_at": &dynamoTypes.AttributeValueMemberN{Value: timeInt64ToString(nowUnix)},
+		}
+		if tid := strings.TrimSpace(tenantID); tid != "" {
+			item["tenant_id"] = &dynamoTypes.AttributeValueMemberS{Value: tid}
+		}
+
+		_, putErr := s.client.PutItem(ctx, &dynamodb.PutItemInput{
+			TableName:           aws.String(s.tableName),
+			Item:                item,
+			ConditionExpression: aws.String("attribute_not_exists(identifier) OR expires_at <= :now"),
+			ExpressionAttributeValues: map[string]dynamoTypes.AttributeValue{
+				":now": &dynamoTypes.AttributeValueMemberN{Value: timeInt64ToString(nowUnix)},
+			},
+		})
+		if putErr == nil {
+			return true, 0, nil
+		}
+
+		var condErr *dynamoTypes.ConditionalCheckFailedException
+		if errors.As(putErr, &condErr) {
+			out, getErr := s.client.GetItem(ctx, &dynamodb.GetItemInput{
+				TableName: aws.String(s.tableName),
+				Key: map[string]dynamoTypes.AttributeValue{
+					"identifier": &dynamoTypes.AttributeValueMemberS{Value: key},
+				},
+				ConsistentRead: aws.Bool(true),
+			})
+			if getErr == nil && out.Item != nil {
+				var existing struct {
+					ExpiresAt int64 `dynamodbav:"expires_at"`
+				}
+				if uErr := attributevalue.UnmarshalMap(out.Item, &existing); uErr == nil && existing.ExpiresAt > nowUnix {
+					return false, int(existing.ExpiresAt - nowUnix), nil
+				}
+			}
+			return false, int(cooldown.Seconds()), nil
+		}
+
+		// Fail open on unexpected DynamoDB errors so real logins aren't blocked
+		log.Printf("[paperplane-otp] Warning: cooldown DynamoDB check failed (failing open): %v", putErr)
+		return true, 0, putErr
+	}
+
+	// In-memory fallback (local mode / unit tests)
+	s.mem.mu.Lock()
+	defer s.mem.mu.Unlock()
+	if s.mem.cooldowns == nil {
+		s.mem.cooldowns = make(map[string]int64)
+	}
+	if exp, ok := s.mem.cooldowns[key]; ok && exp > nowUnix {
+		return false, int(exp - nowUnix), nil
+	}
+	s.mem.cooldowns[key] = expiresAt
+	return true, 0, nil
+}
+
+func timeInt64ToString(v int64) string {
+	// Fast, zero-dep int64 -> decimal string conversion
+	if v == 0 {
+		return "0"
+	}
+	neg := v < 0
+	if neg {
+		v = -v
+	}
+	var buf [20]byte
+	i := len(buf)
+	for v > 0 {
+		i--
+		buf[i] = byte('0' + v%10)
+		v /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
 }
