@@ -75,3 +75,23 @@ func TestDashboardAccessAndCookieAuth(t *testing.T) {
 		t.Fatalf("GET /logs after secret rotation = %d, want 401", rotRR.Code)
 	}
 }
+
+func TestEmptySecretFailsClosed(t *testing.T) {
+	t.Setenv("PAPERPLANE_SECRET_KEY", "")
+	r := SetupRouter()
+
+	logsReq := httptest.NewRequest(http.MethodGet, "/logs", nil)
+	logsRR := httptest.NewRecorder()
+	r.ServeHTTP(logsRR, logsReq)
+	if logsRR.Code != http.StatusServiceUnavailable {
+		t.Fatalf("GET /logs with empty secret = %d, want 503", logsRR.Code)
+	}
+
+	loginReq := httptest.NewRequest(http.MethodPost, "/auth/session", strings.NewReader(`{"api_key":"anything"}`))
+	loginReq.Header.Set("Content-Type", "application/json")
+	loginRR := httptest.NewRecorder()
+	r.ServeHTTP(loginRR, loginReq)
+	if loginRR.Code != http.StatusServiceUnavailable {
+		t.Fatalf("POST /auth/session with empty secret = %d, want 503", loginRR.Code)
+	}
+}

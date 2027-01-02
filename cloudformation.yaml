@@ -35,8 +35,8 @@ Parameters:
 
   DefaultSenderEmail:
     Type: String
-    Description: 'Default "From" email address for sending OTPs (must be a verified identity/domain in AWS SES).'
-    Default: 'noreply@arcopscloud.in'
+    Description: 'Default "From" email address for sending OTPs (must be a verified identity/domain in AWS SES, e.g., otp@yourdomain.com).'
+    Default: ''
 
   SMSDisabled:
     Type: String
@@ -55,6 +55,18 @@ Parameters:
     Type: String
     Description: 'Version tag of the pre-compiled Paperlane release.'
     Default: 'v1.0.0'
+
+  SupabaseWebhookSecret:
+    Type: String
+    NoEcho: true
+    Description: 'Optional: Supabase Auth Hook Standard Webhooks signing secret (v1,whsec_...).'
+    Default: ''
+
+  ClerkWebhookSecret:
+    Type: String
+    NoEcho: true
+    Description: 'Optional: Clerk Svix Webhook signing secret (whsec_...).'
+    Default: ''
 
 # ==============================================================================
 # 2. RESOURCES
@@ -206,6 +218,8 @@ Resources:
           OTPS_TABLE_NAME: !Ref OtpsTable
           LOGS_TABLE_NAME: !Ref LogsTable
           SMS_DISABLED: !Ref SMSDisabled
+          SUPABASE_WEBHOOK_SECRET: !Ref SupabaseWebhookSecret
+          CLERK_WEBHOOK_SECRET: !Ref ClerkWebhookSecret
 
   DispatcherFunction:
     Type: AWS::Lambda::Function

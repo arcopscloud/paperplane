@@ -22,7 +22,7 @@ import (
 //   logs, err := pp.Logs(10)
 var (
 	APIKey     = getEnv("NEXT_PUBLIC_PAPERPLANE_KEY", getEnv("PAPERPLANE_API_KEY", getEnv("ARCOPS_API_KEY", "")))
-	BaseURL    = getEnv("NEXT_PUBLIC_PAPERPLANE_URL", getEnv("PAPERPLANE_URL", "https://api.arcopscloud.in"))
+	URL        = getEnv("NEXT_PUBLIC_PAPERPLANE_URL", getEnv("PAPERPLANE_URL", "https://api.usepaperplane.tech"))
 	HTTPClient = &http.Client{Timeout: 15 * time.Second}
 )
 
@@ -62,10 +62,34 @@ type LogFilterOptions struct {
 	Limit int
 }
 
+type SendOptions struct {
+	OTP           string `json:"otp,omitempty"`
+	ExpirySeconds int    `json:"expiry_seconds,omitempty"`
+	AppName       string `json:"app_name,omitempty"`
+	Channel       string `json:"channel,omitempty"` // Only needed to force "sms" on phone numbers
+}
+
 // Send triggers an OTP to email or mobile number (auto-detects channel).
-func Send(to string) (*SendOtpResult, error) {
+// Optional SendOptions allow passing a custom 4-8 digit numeric OTP, expiry_seconds, app_name, or channel ("sms").
+func Send(to string, opts ...SendOptions) (*SendOtpResult, error) {
+	body := map[string]interface{}{"to": to}
+	if len(opts) > 0 {
+		o := opts[0]
+		if strings.TrimSpace(o.OTP) != "" {
+			body["otp"] = strings.TrimSpace(o.OTP)
+		}
+		if o.ExpirySeconds > 0 {
+			body["expiry_seconds"] = o.ExpirySeconds
+		}
+		if strings.TrimSpace(o.AppName) != "" {
+			body["app_name"] = strings.TrimSpace(o.AppName)
+		}
+		if strings.TrimSpace(o.Channel) != "" {
+			body["channel"] = strings.TrimSpace(o.Channel)
+		}
+	}
 	var res SendOtpResult
-	err := request("POST", "/send", map[string]string{"to": to}, &res)
+	err := request("POST", "/send", body, &res)
 	return &res, err
 }
 
@@ -117,7 +141,11 @@ func request(method, endpoint string, bodyData interface{}, out interface{}) err
 		bodyReader = bytes.NewBuffer(b)
 	}
 
-	u := strings.TrimRight(BaseURL, "/") + endpoint
+	targetBase := strings.TrimSpace(URL)
+	if targetBase == "" {
+		targetBase = "https://api.usepaperplane.tech"
+	}
+	u := strings.TrimRight(targetBase, "/") + endpoint
 	req, err := http.NewRequest(method, u, bodyReader)
 	if err != nil {
 		return err

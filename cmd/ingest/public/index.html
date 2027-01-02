@@ -32,7 +32,11 @@
 
     body {
       margin: 0;
-      background: var(--paper);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(to right, rgba(179, 172, 157, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(179, 172, 157, 0.28) 1px, transparent 1px);
+      background-size: 24px 24px;
       color: var(--ink);
       font-family: "Nunito", system-ui, -apple-system, sans-serif;
       min-height: 100vh;
@@ -398,7 +402,7 @@
       <div class="card-muted row" style="margin-top: 14px; justify-content: space-between; align-items: flex-end; padding: 12px 14px; gap: 12px;">
         <div style="display: grid; gap: 6px; min-width: 0; flex: 1;">
           <span class="sketch-font" style="font-size: 13px; font-weight: 700;">Use Custom URL in SDK:</span>
-          <code class="mono" style="font-size: 12px; background: var(--paper); border: 1px solid #d6cfc2; border-radius: 3px; padding: 6px 10px; overflow-x: auto; white-space: nowrap;">pp.BaseURL = "<span id="sdk-base-url"></span>"</code>
+          <code class="mono" style="font-size: 12px; background: var(--paper); border: 1px solid #d6cfc2; border-radius: 3px; padding: 6px 10px; overflow-x: auto; white-space: nowrap;">pp.URL = "<span id="sdk-base-url"></span>"</code>
         </div>
         <button id="copy-base-url-btn" class="btn btn-ghost" type="button" style="padding: 6px 12px; font-size: 12px; flex-shrink: 0;">Copy</button>
       </div>
@@ -414,7 +418,7 @@
     document.getElementById("sdk-base-url").textContent = window.location.origin;
     document.getElementById("copy-base-url-btn").addEventListener("click", async () => {
       const btn = document.getElementById("copy-base-url-btn");
-      await navigator.clipboard.writeText(`pp.BaseURL = "${window.location.origin}"`);
+      await navigator.clipboard.writeText(`pp.URL = "${window.location.origin}"`);
       btn.textContent = "Copied!";
       setTimeout(() => { btn.textContent = "Copy"; }, 1800);
     });

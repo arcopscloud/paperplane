@@ -152,7 +152,13 @@ func handleDashboardSessionLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
 		return
 	}
-	if expectedSecret != "" && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(req.APIKey)), []byte(expectedSecret)) != 1 {
+	if strings.TrimSpace(expectedSecret) == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"PAPERPLANE_SECRET_KEY not configured"}`))
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(req.APIKey)), []byte(expectedSecret)) != 1 {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"error":"invalid PAPERPLANE_SECRET_KEY"}`))

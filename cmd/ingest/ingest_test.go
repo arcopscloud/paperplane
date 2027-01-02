@@ -3,13 +3,18 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"paperplane/pkg/logger"
 	"paperplane/pkg/otp"
@@ -326,4 +331,98 @@ func TestIngest_DomainVerification_Validation(t *testing.T) {
 		t.Fatalf("Expected 400 Bad Request for missing query param, got: %d", wGetEmpty.Code)
 	}
 }
+
+func TestUnit_IsNumericOTP(t *testing.T) {
+	valid := []string{"1234", "482910", "12345678"}
+	for _, v := range valid {
+		if !isNumericOTP(v) {
+			t.Fatalf("expected %q to be valid 4-8 digit OTP", v)
+		}
+	}
+	invalid := []string{"", "123", "123456789", "12a4", "https://evil.com", "12 34"}
+	for _, v := range invalid {
+		if isNumericOTP(v) {
+			t.Fatalf("expected %q to be rejected", v)
+		}
+	}
+}
+
+func signTestWebhook(msgID, ts string, body []byte, rawKey []byte) string {
+	mac := hmac.New(sha256.New, rawKey)
+	mac.Write([]byte(msgID + "." + ts + "." + string(body)))
+	return "v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func TestUnit_CustomOTPValidationAndWebhooks(t *testing.T) {
+	os.Setenv("PAPERPLANE_SECRET_KEY", "pp_test_secret")
+	rawKey := []byte("0123456789abcdef0123456789abcdef")
+	whsec := "v1,whsec_" + base64.StdEncoding.EncodeToString(rawKey)
+	os.Setenv("SUPABASE_WEBHOOK_SECRET", whsec)
+	os.Setenv("CLERK_WEBHOOK_SECRET", "whsec_"+base64.StdEncoding.EncodeToString(rawKey))
+	defer func() {
+		os.Unsetenv("PAPERPLANE_SECRET_KEY")
+		os.Unsetenv("SUPABASE_WEBHOOK_SECRET")
+		os.Unsetenv("CLERK_WEBHOOK_SECRET")
+	}()
+
+	r := SetupRouter()
+
+	// 1. /send rejects non-numeric custom OTP
+	reqBadOTP, _ := http.NewRequest("POST", "/send", bytes.NewBufferString(`{"to":"user@example.com","otp":"https://phish.test"}`))
+	reqBadOTP.Header.Set("Content-Type", "application/json")
+	reqBadOTP.Header.Set("Authorization", "Bearer pp_test_secret")
+	wBadOTP := httptest.NewRecorder()
+	r.ServeHTTP(wBadOTP, reqBadOTP)
+	if wBadOTP.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for non-numeric OTP, got %d", wBadOTP.Code)
+	}
+
+	// 2. /webhooks/supabase rejects invalid signature
+	reqSbBadSig, _ := http.NewRequest("POST", "/webhooks/supabase", bytes.NewBufferString(`{"user":{"email":"a@b.com"},"email_data":{"token":"123456"}}`))
+	reqSbBadSig.Header.Set("webhook-id", "msg_1")
+	reqSbBadSig.Header.Set("webhook-timestamp", strconv.FormatInt(time.Now().Unix(), 10))
+	reqSbBadSig.Header.Set("webhook-signature", "v1,invalidsig")
+	wSbBadSig := httptest.NewRecorder()
+	r.ServeHTTP(wSbBadSig, reqSbBadSig)
+	if wSbBadSig.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for bad supabase signature, got %d", wSbBadSig.Code)
+	}
+
+	// 3. /webhooks/supabase with valid signature rejects non-numeric token
+	sbBody := []byte(`{"user":{"email":"a@b.com"},"email_data":{"token":"phish"}}`)
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	reqSbBadToken, _ := http.NewRequest("POST", "/webhooks/supabase", bytes.NewReader(sbBody))
+	reqSbBadToken.Header.Set("webhook-id", "msg_2")
+	reqSbBadToken.Header.Set("webhook-timestamp", ts)
+	reqSbBadToken.Header.Set("webhook-signature", signTestWebhook("msg_2", ts, sbBody, rawKey))
+	wSbBadToken := httptest.NewRecorder()
+	r.ServeHTTP(wSbBadToken, reqSbBadToken)
+	if wSbBadToken.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for non-numeric supabase token, got %d", wSbBadToken.Code)
+	}
+
+	// 4. /webhooks/clerk rejects invalid signature
+	reqCkBadSig, _ := http.NewRequest("POST", "/webhooks/clerk", bytes.NewBufferString(`{"type":"email.created","data":{"to_email_address":"a@b.com","data":{"otp_code":"123456"}}}`))
+	reqCkBadSig.Header.Set("svix-id", "msg_3")
+	reqCkBadSig.Header.Set("svix-timestamp", ts)
+	reqCkBadSig.Header.Set("svix-signature", "v1,bad")
+	wCkBadSig := httptest.NewRecorder()
+	r.ServeHTTP(wCkBadSig, reqCkBadSig)
+	if wCkBadSig.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for bad clerk signature, got %d", wCkBadSig.Code)
+	}
+
+	// 5. /webhooks/clerk ignores unrelated event types cleanly when signed
+	ckOther := []byte(`{"type":"user.created","data":{}}`)
+	reqCkOther, _ := http.NewRequest("POST", "/webhooks/clerk", bytes.NewReader(ckOther))
+	reqCkOther.Header.Set("svix-id", "msg_4")
+	reqCkOther.Header.Set("svix-timestamp", ts)
+	reqCkOther.Header.Set("svix-signature", signTestWebhook("msg_4", ts, ckOther, rawKey))
+	wCkOther := httptest.NewRecorder()
+	r.ServeHTTP(wCkOther, reqCkOther)
+	if wCkOther.Code != http.StatusOK {
+		t.Fatalf("expected 200 for ignored clerk event, got %d", wCkOther.Code)
+	}
+}
+
 
